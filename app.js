@@ -32,8 +32,14 @@ function cover(source,mirror=false){const sw=source.videoWidth||source.naturalWi
 function render(){ctx.fillStyle='#d8e5f8';ctx.fillRect(0,0,W,H);if(live&&camera.readyState>=2)cover(camera,facing==='user');else if(photo)cover(photo);if(gpu&&motionReady&&$('motion').checked&&animation.readyState>=2){try{gpu.draw()}catch{gpu=null;if(frameReady)ctx.drawImage(frame,0,0,W,H);}}else if(frameReady)ctx.drawImage(frame,0,0,W,H);}
 function tick(t){requestAnimationFrame(tick);if(document.hidden||t-lastDraw<1000/30)return;lastDraw=t;if(!outputFile)render();}requestAnimationFrame(tick);
 frame.onload=()=>{frameReady=true;if(!motionReady)$('motionBadge').textContent='Still frame';};frame.onerror=()=>status('The frame could not load. Refresh before taking a photo.',true);
-animation.addEventListener('loadeddata',()=>{motionReady=true;$('motionBadge').textContent=gpu?'Animated frame':'Still frame';animation.play().catch(()=>{});});
-animation.addEventListener('error',()=>{motionReady=false;$('motionBadge').textContent='Still frame';status('Animation could not load. You can still use the photo frame.',true);});
+function onMotionLoaded(){if(motionReady)return;motionReady=true;$('motionBadge').textContent=gpu?'Animated frame':'Still frame';animation.play().catch(()=>{});}
+animation.addEventListener('loadeddata',onMotionLoaded);
+function onMotionError(){motionReady=false;$('motionBadge').textContent='Still frame';status('Animation could not load. You can still use the photo frame.',true);}
+animation.addEventListener('error',onMotionError);
+// The video can finish loading before this module runs; catch up on events already missed.
+if(animation.error)onMotionError();else if(animation.readyState>=2)onMotionLoaded();
+// Some phones (e.g. iOS Low Power Mode) block autoplay until the first tap.
+document.addEventListener('pointerdown',()=>{if(motionReady&&animation.paused)playMotion();},{capture:true});
 function playMotion(){if(motionReady&&$('motion').checked)animation.play().catch(()=>{});}
 $('motion').onchange=()=>{if($('motion').checked)playMotion();else animation.pause();$('makeBtn').firstChild.textContent=$('motion').checked?'Make my animated Story ':'Make my photo ';};
 function enterCamera(){if(immersive)return;immersive=true;const fs=$('cameraScreen');document.body.classList.add('camera-open');$('cameraScreen').hidden=false;$('cameraViewport').append($('stage'));$('cameraReview').append($('outputControls'));document.querySelector('main').inert=true;document.querySelector('header').inert=true;$('captureControls').hidden=true;$('closeCamera').focus();try{const p=(fs.requestFullscreen||fs.webkitRequestFullscreen)?.call(fs,{navigationUI:'hide'});p?.catch?.(()=>{});}catch{}}
